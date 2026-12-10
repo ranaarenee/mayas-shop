@@ -59,6 +59,8 @@ main{flex:1;padding:calc(18px + env(safe-area-inset-top)) 18px 12px;display:flex
 .link{background:none;border:0;color:var(--acc);font-weight:700;font-size:13px;cursor:pointer;padding:6px 0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer}
 .row:first-of-type{border-top:0}
+.fila{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}.fila:first-child{border-top:0}.fila .row{border-top:0;flex:1;min-width:0}
+.recordar{border:0;background:#DCF3E3;color:#1E6B3A;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .row .n{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .row .v{font-size:15px;font-weight:700;white-space:nowrap}
 .debe{color:var(--debe)}.afavor{color:var(--ok)}
@@ -222,7 +224,7 @@ function vInicio(){
   </section>
   ${R.prestamos.yoDebo>0?`<section class="card"><div class="card-h"><h2>Préstamos</h2></div><div class="muted">Debes ${fmt(R.prestamos.yoDebo)} en préstamos de inversión</div></section>`:''}`;
 }
-const filaDeuda=d=>`<button class="row" data-abrir="pago" data-clienta="${esc(d.clienta)}"><span class="n">${esc(d.clienta)}</span><span class="v ${d.debe>0?'debe':d.debe<0?'afavor':''}">${d.debe<0?'a favor '+fmt(-d.debe):fmt(d.debe)}</span></button>`;
+const filaDeuda=d=>`<div class="fila"><button class="row" data-abrir="pago" data-clienta="${esc(d.clienta)}"><span class="n">${esc(d.clienta)}</span><span class="v ${d.debe>0?'debe':d.debe<0?'afavor':''}">${d.debe<0?'a favor '+fmt(-d.debe):fmt(d.debe)}</span></button>${d.debe>0?`<button class="recordar" data-x="recordar" data-clienta="${esc(d.clienta)}" aria-label="Recordar a ${esc(d.clienta)} por WhatsApp">💬 Recordar</button>`:''}</div>`;
 
 function vDeudas(){
   const f=norm(filtro);
@@ -231,7 +233,7 @@ function vDeudas(){
   return `<div class="stats"><div class="stat"><span>Te deben en total</span><b class="debe">${fmt(R.totalDeudas)}</b></div><div class="stat"><span>Clientas que deben</span><b>${deben}</b></div></div>
   <input class="search" type="search" placeholder="Buscar clienta" aria-label="Buscar clienta" data-filtro value="${esc(filtro)}">
   <section class="card">${lista.map(filaDeuda).join('')||'<div class="empty">No encontré a esa clienta</div>'}</section>
-  <p class="muted" style="margin:0">Toca una clienta para anotar su pago.</p>`;
+  <p class="muted" style="margin:0">Toca una clienta para anotar su pago, o 💬 Recordar para mandarle su cuenta por WhatsApp.</p>`;
 }
 
 function vInventario(){
@@ -304,6 +306,7 @@ function cuerpoHoja(){
     <button data-abrir="pasar"><span class="dot" style="background:var(--b4)">${ico('pasar')}</span><span><b>Pasar entre cuentas</b><span>Por ejemplo, de Azteca a Efectivo</span></span></button></div>`;
   if(F.k==='ajustes')return `<p class="muted" style="margin:0">Tu página está conectada a tu hoja de Google.</p>
     <div class="f"><span class="lb">Abrir en tu celular</span><p class="muted" style="margin:0">Escanea este código con la cámara de tu celular. No se lo enseñes a nadie: lleva tu clave.</p><div class="qr" id="qr"></div></div>
+    <div class="f"><label for="banco">Datos para transferencia (van en los recordatorios)</label><textarea class="in-t" id="banco" rows="4" data-banco placeholder="Banco:&#10;Tarjeta:&#10;Titular:">${esc(localStorage.getItem(LS+'-banco')||'')}</textarea><span class="hint">Se guardan solo en este aparato. Escríbelos una vez en el cel y otra en la compu.</span></div>
     <button class="ghost" data-x="desconectar">Desconectar este aparato</button>`;
   let h='';
   if(F.k==='venta'){
@@ -398,6 +401,35 @@ function avisoWA(k,v){
   velo.querySelector('#wa-no').onclick=fuera;velo.querySelector('#wa-ir').addEventListener('click',()=>setTimeout(fuera,300));
   velo.addEventListener('click',e=>{if(e.target===velo)fuera()});
 }
+
+/* ============ Recordatorio de cuenta ============ */
+function recordar(clienta){
+  const d=R.deudas.find(x=>x.clienta===clienta);if(!d)return;
+  const nom=clienta.split(' ')[0];const nombre=nom.charAt(0).toUpperCase()+nom.slice(1);
+  const ms=R.movimientos.filter(m=>norm(m.clienta)===norm(clienta));
+  const ventas=ms.filter(m=>m.tipo==='Venta'), abonos=ms.filter(m=>m.tipo==='Pago'||m.tipo==='Devolución').reduce((a,m)=>a+(Number(m.total)||0),0);
+  const sumV=ventas.reduce((a,m)=>a+(Number(m.total)||0),0);
+  const previo=Math.round((d.debe-(sumV-abonos))*100)/100;
+  const L=[];
+  if(previo>0.5)L.push('🤍 Saldo anterior '+fmt(previo));
+  ventas.forEach(m=>L.push('🤍 '+m.producto+(Number(m.piezas)>1?' ('+m.piezas+' pzs)':'')+' '+fmt(m.total)));
+  if(abonos>0&&ventas.length)L.push('💵 Abonos -'+fmt(abonos));
+  if(!L.length)L.push('🤍 Saldo pendiente '+fmt(d.debe));
+  const banco=(localStorage.getItem(LS+'-banco')||'').trim();
+  const msg='Hola '+nombre+'! Te paso tu cuenta\n\n'+L.join('\n')+'\n\n💰 TOTAL PENDIENTE: '+fmt(d.debe)+'\n\nTe agradezco muchísimo tu compra y tu apoyo. Cuando te sea posible, te agradecería mucho cualquier abono. 🥹💕'+(banco?'\n\n💳 DATOS PARA TRANSFERENCIA\n'+banco:'')+'\n\n¡Muchas gracias por tu preferencia! 💗';
+  const tel=telWA(d.notas);
+  const velo=document.createElement('div');velo.className='velo nuevo';
+  velo.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Recordatorio"><div class="sheet-h"><h2>Recordar a ${esc(clienta)}</h2><button class="round" id="rc-x" aria-label="Cerrar">${ico('x')}</button></div>
+  <div class="f"><label for="rc-msg">Mensaje (puedes cambiarlo antes de enviar)</label><textarea class="in-t" id="rc-msg" rows="14" style="font-size:14px;line-height:1.4">${esc(msg)}</textarea></div>
+  ${banco?'':'<span class="hint nueva">Aún no guardas tus datos para transferencia. Ponlos en Ajustes ⚙️ (en Inicio) y saldrán solos aquí.</span>'}
+  ${tel?'':'<span class="hint">No tiene número en la hoja (Deudas, columna C). WhatsApp te dejará elegir el contacto.</span>'}
+  <button class="go" id="rc-ir">Enviar por WhatsApp</button></div>`;
+  document.body.appendChild(velo);
+  const fuera=()=>velo.remove();
+  velo.querySelector('#rc-x').onclick=fuera;
+  velo.addEventListener('click',e=>{if(e.target===velo)fuera()});
+  velo.querySelector('#rc-ir').onclick=()=>{const t=velo.querySelector('#rc-msg').value;window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(t),'_blank');setTimeout(fuera,300)};
+}
 /* ============ Conectar por primera vez ============ */
 function pantallaConectar(){
   return `<main><div style="text-align:center"><img src="perrito.jpg" alt="Logo de Maya´s Shop: perrito con moño y bolsa" style="width:220px;max-width:70%;border-radius:24px"></div>
@@ -431,6 +463,7 @@ document.addEventListener('click',e=>{
   const x=t.dataset.x;
   if(x==='refrescar')refrescar();
   else if(x==='ajustes')abrir('ajustes');
+  else if(x==='recordar')recordar(t.dataset.clienta);
   else if(x==='cerrar')cerrar();
   else if(x==='guardar')guardar();
   else if(x==='otraFecha'){F.otraFecha=true;pintarHoja()}
@@ -438,6 +471,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.dataset.banco!==undefined){localStorage.setItem(LS+'-banco',el.value);return}
   if(el.dataset.filtro!==undefined){filtro=el.value;const pos=el.selectionStart;pintar();const s=$('[data-filtro]');s.focus();try{s.setSelectionRange(pos,pos)}catch(_){}return}
   if(el.dataset.campo&&F){
     F.v[el.dataset.campo]=el.value;

@@ -305,8 +305,8 @@ function cuerpoHoja(){
     <button data-abrir="entrada"><span class="dot" style="background:var(--mp)">${ico('entrada')}</span><span><b>Entrada de dinero</b><span>Dinero que entra y no es pago de clienta</span></span></button>
     <button data-abrir="pasar"><span class="dot" style="background:var(--b4)">${ico('pasar')}</span><span><b>Pasar entre cuentas</b><span>Por ejemplo, de Azteca a Efectivo</span></span></button></div>`;
   if(F.k==='ajustes')return `<p class="muted" style="margin:0">Tu página está conectada a tu hoja de Google.</p>
-    <div class="f"><span class="lb">Abrir en tu celular</span><p class="muted" style="margin:0">Escanea este código con la cámara de tu celular. No se lo enseñes a nadie: lleva tu clave.</p><div class="qr" id="qr"></div></div>
     <div class="f"><label for="banco">Datos para transferencia (van en los recordatorios)</label><textarea class="in-t" id="banco" rows="4" data-banco placeholder="Banco:&#10;Tarjeta:&#10;Titular:">${esc(localStorage.getItem(LS+'-banco')||'')}</textarea><span class="hint">Se guardan solo en este aparato. Escríbelos una vez en el cel y otra en la compu.</span></div>
+    <div class="f"><span class="lb">Abrir en tu celular</span><p class="muted" style="margin:0">Escanea este código con la cámara de tu celular. No se lo enseñes a nadie: lleva tu clave.</p><div class="qr" id="qr"></div></div>
     <button class="ghost" data-x="desconectar">Desconectar este aparato</button>`;
   let h='';
   if(F.k==='venta'){

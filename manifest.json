@@ -1,0 +1,8 @@
+{
+  "name": "Maya´s Shop",
+  "short_name": "Maya´s Shop",
+  "display": "standalone",
+  "background_color": "#FBF7EB",
+  "theme_color": "#FBF7EB",
+  "icons": [{ "src": "icono.jpg", "sizes": "180x180", "type": "image/jpeg", "purpose": "any" }]
+}

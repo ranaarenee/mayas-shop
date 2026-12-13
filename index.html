@@ -65,6 +65,7 @@ main{flex:1;padding:calc(18px + env(safe-area-inset-top)) 18px 12px;display:flex
 .row .v{font-size:15px;font-weight:700;white-space:nowrap}
 .debe{color:var(--debe)}.afavor{color:var(--ok)}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--line);color:var(--ink);white-space:nowrap}
+.descs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.descs span{font-size:13px;color:var(--soft);font-weight:700;margin-right:2px}.desc{border:0;border-radius:99px;padding:0 14px;min-height:40px;font-weight:800;font-size:14px;background:var(--card);cursor:pointer}.desc[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}.tach{text-decoration:line-through;opacity:.6}
 .pill.warn{background:var(--warn)}.pill.bad{background:var(--bad)}
 .aviso{background:var(--bad);border-radius:14px;padding:10px 12px;font-size:13px;font-weight:600}
 .search{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;font-size:16px}
@@ -151,7 +152,7 @@ const norm=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-�
 
 /* ============ Conexión ============ */
 const LS='mayas-shop-v1';
-let cfg=null, R=null, vista='inicio', cargando=false, filtro='';
+let cfg=null, R=null, vista='inicio', cargando=false, filtro='', desc=0;
 function leerCfg(){
   const m=location.hash.match(/c=([A-Za-z0-9_\-]+)/);
   if(m){try{const o=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(o.u&&o.k){localStorage.setItem(LS+'-cfg',JSON.stringify(o));}}catch(e){}}
@@ -245,9 +246,10 @@ function vInventario(){
     <div class="stat"><span>Si vendes todo</span><b>${fmt(t.siVendesTodo)}</b></div>
     <div class="stat"><span>Ganancia si vendes todo</span><b class="afavor">${fmt(t.ganancia)}</b></div></div>
   <input class="search" type="search" placeholder="Buscar producto" aria-label="Buscar producto" data-filtro value="${esc(filtro)}">
-  <section class="card">${lista.map(p=>`<button class="row" data-abrir="venta" data-producto="${esc(p.producto)}">
-    <span class="n"><b style="display:block">${esc(p.producto)}</b><span class="muted">Venta ${fmt(p.venta)} · ganas ${fmt(p.ganancia)}</span></span>
-    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="v">${p.disponibles} pz</span>${p.aviso?`<span class="pill ${p.aviso==='Quedan pocas'?'warn':'bad'}">${esc(p.aviso)}</span>`:''}</span></button>`).join('')||'<div class="empty">No encontré ese producto</div>'}</section>
+  <div class="descs" role="group" aria-label="Precio con descuento"><span>Descuento</span>${[0,10,15,20,25].map(d=>`<button class="desc" data-desc="${d}" aria-pressed="${desc===d}">${d?d+' %':'Sin'}</button>`).join('')}</div>
+  <section class="card">${lista.map(p=>{const pd=Math.round(p.venta*(100-desc))/100;return `<button class="row" data-abrir="venta" data-producto="${esc(p.producto)}"${desc?` data-precio="${pd}"`:''}>
+    <span class="n"><b style="display:block">${esc(p.producto)}</b><span class="muted">${desc?`<span class="tach">${fmt(p.venta)}</span> <b style="color:var(--acc)">${fmt(pd)}</b> con ${desc} % · ganas ${fmt(p.ganancia-(p.venta-pd))}`:`Venta ${fmt(p.venta)} · ganas ${fmt(p.ganancia)}`}</span></span>
+    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="v">${p.disponibles} pz</span>${p.aviso?`<span class="pill ${p.aviso==='Quedan pocas'?'warn':'bad'}">${esc(p.aviso)}</span>`:''}</span></button>`}).join('')||'<div class="empty">No encontré ese producto</div>'}</section>
   <p class="muted" style="margin:0">Toca un producto para anotar una venta. Cuando llegue mercancía, súmala en tu hoja de Google (columna Piezas).</p>`;
 }
 
@@ -271,7 +273,7 @@ function abrir(tipo,pre){
   const L=R.listas;
   const base={fecha:hoy(),notas:''};
   const defs={
-    venta:{titulo:'Venta',accion:'venta',v:{tipo:'Venta',clienta:pre.clienta||'',producto:pre.producto||'',piezas:1,precio:'',forma:'',...base}},
+    venta:{titulo:'Venta',accion:'venta',v:{tipo:'Venta',clienta:pre.clienta||'',producto:pre.producto||'',piezas:1,precio:pre.precio||'',forma:'',...base}},
     devolucion:{titulo:'Devolución',accion:'venta',v:{tipo:'Devolución',clienta:pre.clienta||'',producto:'',piezas:1,precio:'',...base}},
     pago:{titulo:'Pago de clienta',accion:'pago',v:{clienta:pre.clienta||'',monto:'',forma:'',...base}},
     salida:{titulo:'Salida de dinero',accion:'salida',v:{tipo:'',concepto:'',monto:'',cuenta:'',...base}},
@@ -458,7 +460,8 @@ function enlazarConectar(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.vista){vista=t.dataset.vista;filtro='';pintar();window.scrollTo(0,0);return}
-  if(t.dataset.abrir){if(!R)return;const pre={clienta:t.dataset.clienta,producto:t.dataset.producto};abrir(t.dataset.abrir,pre);return}
+  if(t.dataset.desc!==undefined){desc=+t.dataset.desc;pintar();return}
+  if(t.dataset.abrir){if(!R)return;const pre={clienta:t.dataset.clienta,producto:t.dataset.producto,precio:t.dataset.precio};abrir(t.dataset.abrir,pre);return}
   if(t.dataset.chip&&F){F.v[t.dataset.chip]=t.dataset.val;if(F.k==='pasar'&&t.dataset.chip==='cuenta'&&F.v.tipo==='Pasar a '+t.dataset.val)F.v.tipo='';F.err='';pintarHoja();return}
   const x=t.dataset.x;
   if(x==='refrescar')refrescar();

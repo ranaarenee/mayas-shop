@@ -22,7 +22,7 @@
   --font:'Nunito',system-ui,sans-serif; --font-h:'Fraunces',Georgia,serif;
   --bg:#FBF7EB; --ink:#4A2E1C; --soft:#76604E; --card:#FFFFFF; --line:#EFE6D4;
   --hero:#FFFFFF; --hero-ink:#4A2E1C; --acc:#754521; --acc-ink:#FFFFFF;
-  --ef:#FBE6E9; --az:#E7EFFA; --mp:#FBF0DA; --sd:#F1EEE6;
+  --ef:#FBE6E9; --az:#E7EFFA; --mp:#FBF0DA; --sd:#F1EEE6; --ah:#CFE8CF; --ah-ink:#2F6140;
   --b1:#FBE6E9; --b2:#E7EFFA; --b3:#FBF0DA; --b4:#EEF0E7;
   --debe:#9A3A4C; --ok:#56603F; --warn:#FBF0DA; --bad:#F7D9DD;
   --r:22px;
@@ -49,6 +49,9 @@ main{flex:1;padding:calc(18px + env(safe-area-inset-top)) 18px 12px;display:flex
 .acct{border-radius:calc(var(--r) - 6px);padding:10px;color:var(--ink);display:flex;flex-direction:column;gap:2px;min-width:0}
 .acct span{font-size:11px;font-weight:600;color:var(--soft)}
 .acct b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button.acct{border:0;text-align:left;cursor:pointer}
+.acct.ah{background:var(--ah)}.acct.ah span,.acct.ah b{color:var(--ah-ink)}
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .act{border:0;border-radius:var(--r);padding:14px 4px;min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer}
 .act svg{width:24px;height:24px}
@@ -147,7 +150,7 @@ const fmt=n=>{n=Number(n)||0;const neg=n<0;return (neg?'-':'')+'$'+Math.abs(n).t
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fFecha=s=>{if(!s)return'';const [y,m,d]=s.split('-');const meses=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];return (+d)+' '+meses[+m-1]};
 const corto=c=>c==='Cuenta Azteca'?'Azteca':c==='Sin dinero (descuento)'?'Sin dinero':c;
-const colorCuenta=c=>({'Efectivo':'var(--ef)','Cuenta Azteca':'var(--az)','Mercado Pago':'var(--mp)'}[c]||'var(--sd)');
+const colorCuenta=c=>({'Efectivo':'var(--ef)','Cuenta Azteca':'var(--az)','Mercado Pago':'var(--mp)','Ahorro':'var(--ah)'}[c]||'var(--sd)');
 const norm=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 
 /* ============ Conexión ============ */
@@ -200,11 +203,12 @@ function vInicio(){
   return `
   ${R.avisoCaja?`<div class="aviso">${esc(R.avisoCaja)}</div>`:''}
   <section class="hero" aria-label="Caja">
-    <div><div class="lbl">Dinero del negocio hoy</div><div class="big">${fmt(c.Total.hoy)}</div></div>
-    <div class="grid3">
+    <div><div class="lbl">Dinero disponible hoy</div><div class="big">${fmt(c.Total.hoy)}</div></div>
+    <div class="grid2">
       <div class="acct" style="background:var(--ef)"><span>Efectivo</span><b>${fmt(c['Efectivo'].hoy)}</b></div>
       <div class="acct" style="background:var(--az)"><span>Azteca</span><b>${fmt(c['Cuenta Azteca'].hoy)}</b></div>
       <div class="acct" style="background:var(--mp)"><span>Mercado Pago</span><b>${fmt(c['Mercado Pago'].hoy)}</b></div>
+      <button class="acct ah" data-abrir="ahorro" aria-label="Ahorro para invertir: ${fmt(c.Ahorro?c.Ahorro.hoy:0)}. Toca para apartar o sacar dinero"><span>Ahorro</span><b>${fmt(c.Ahorro?c.Ahorro.hoy:0)}</b></button>
     </div>
     <div class="lbl">Este mes: entró ${fmt(c.Total.entradasMes)} · salió ${fmt(c.Total.salidasMes)}</div>
   </section>
@@ -279,6 +283,7 @@ function abrir(tipo,pre){
     salida:{titulo:'Salida de dinero',accion:'salida',v:{tipo:'',concepto:'',monto:'',cuenta:'',...base}},
     entrada:{titulo:'Entrada de dinero',accion:'otro',v:{tipo:'Entrada de dinero',monto:'',cuenta:'',...base}},
     pasar:{titulo:'Pasar entre cuentas',accion:'otro',v:{tipo:'',monto:'',cuenta:'',...base}},
+    ahorro:{titulo:'Ahorro para invertir',accion:'otro',v:{modo:'meter',tipo:'Pasar a Ahorro',monto:'',cuenta:'',...base}},
     mas:{titulo:'Más opciones'},
     ajustes:{titulo:'Ajustes'}
   };
@@ -329,8 +334,16 @@ function cuerpoHoja(){
     <div class="f"><label for="co">¿En qué? (concepto)</label><input class="in-t" id="co" data-campo="concepto" value="${esc(v.concepto)}" placeholder="Ej. pedido de suéteres"></div>
     ${campoMonto('¿Cuánto salió?')}<div class="f"><span class="lb">¿De dónde salió?</span>${chips('cuenta',L.cuentasSalida,corto)}</div>`}
   if(F.k==='entrada'){h+=campoMonto()+`<div class="f"><span class="lb">¿A dónde entró?</span>${chips('cuenta',L.cuentas,corto)}</div>`}
+  if(F.k==='ahorro'){
+    const a=R.caja.find(x=>x.cuenta==='Ahorro');
+    h+=`<div class="acct ah"><span>Tienes ahorrado</span><b>${fmt(a?a.hoy:0)}</b></div>
+    <div class="f"><span class="lb">¿Qué quieres hacer?</span>${chips('modo',['meter','sacar'],o=>o==='meter'?'Apartar dinero':'Sacar para invertir')}</div>`;
+    h+=v.modo==='meter'?`<div class="f"><span class="lb">¿De dónde sale?</span>${chips('cuenta',L.cuentas,corto)}</div>`
+      :`<div class="f"><span class="lb">¿A qué cuenta regresa?</span>${chips('tipo',L.cuentas.map(x=>'Pasar a '+x),t=>corto(t.replace('Pasar a ','')))}</div>`;
+    h+=campoMonto();
+  }
   if(F.k==='pasar'){h+=`<div class="f"><span class="lb">¿De dónde sale?</span>${chips('cuenta',L.cuentas,corto)}</div>
-    <div class="f"><span class="lb">¿A dónde va?</span>${chips('tipo',L.tiposOtro.filter(t=>t.startsWith('Pasar a ')&&t!=='Pasar a '+v.cuenta),t=>t.replace('Pasar a ',''))}</div>${campoMonto()}`}
+    <div class="f"><span class="lb">¿A dónde va?</span>${chips('tipo',L.tiposOtro.filter(t=>t.startsWith('Pasar a ')&&t!=='Pasar a Ahorro'&&t!=='Pasar a '+v.cuenta),t=>t.replace('Pasar a ',''))}</div>${campoMonto()}`}
   if(F.k==='venta'||F.k==='devolucion'){const tot=(Number(v.piezas)||1)*(Number(String(v.precio).replace(/[$,]/g,''))||0);if(tot)h+=`<div class="muted" id="tot">Total: <b>${fmt(tot)}</b></div>`}
   h+=campoFecha()+campoNotas();
   if(F.err)h+=`<div class="err" role="alert">${esc(F.err)}</div>`;
@@ -365,6 +378,11 @@ function validar(){
   if(F.k==='salida'){if(!v.tipo)return'Elige qué tipo de salida fue';if(!v.cuenta)return'Elige de dónde salió'}
   if(F.k==='entrada'&&!v.cuenta)return'Elige a dónde entró';
   if(F.k==='pasar'){if(!v.cuenta)return'Elige de dónde sale';if(!v.tipo)return'Elige a dónde va'}
+  if(F.k==='ahorro'){
+    if(!R.caja.some(x=>x.cuenta==='Ahorro'))return'Toca actualizar en Inicio e intenta otra vez';
+    if(v.modo==='meter'&&!v.cuenta)return'Elige de dónde sale';
+    if(v.modo==='sacar'&&!v.tipo)return'Elige a qué cuenta regresa';
+  }
   if('monto' in v&&!(num(v.monto)>0))return'Escribe cuánto';
   return'';
 }
@@ -462,7 +480,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.vista){vista=t.dataset.vista;filtro='';pintar();window.scrollTo(0,0);return}
   if(t.dataset.desc!==undefined){desc=+t.dataset.desc;pintar();return}
   if(t.dataset.abrir){if(!R)return;const pre={clienta:t.dataset.clienta,producto:t.dataset.producto,precio:t.dataset.precio};abrir(t.dataset.abrir,pre);return}
-  if(t.dataset.chip&&F){F.v[t.dataset.chip]=t.dataset.val;if(F.k==='pasar'&&t.dataset.chip==='cuenta'&&F.v.tipo==='Pasar a '+t.dataset.val)F.v.tipo='';F.err='';pintarHoja();return}
+  if(t.dataset.chip&&F){F.v[t.dataset.chip]=t.dataset.val;if(t.dataset.chip==='modo'){const m=t.dataset.val==='meter';F.v.tipo=m?'Pasar a Ahorro':'';F.v.cuenta=m?'':'Ahorro'}if(F.k==='pasar'&&t.dataset.chip==='cuenta'&&F.v.tipo==='Pasar a '+t.dataset.val)F.v.tipo='';F.err='';pintarHoja();return}
   const x=t.dataset.x;
   if(x==='refrescar')refrescar();
   else if(x==='ajustes')abrir('ajustes');

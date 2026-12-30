@@ -239,14 +239,14 @@ function vDeudas(){
 
 function vInventario(){
   const t=R.inventarioTotales, f=norm(filtro);
-  const lista=R.inventario.filter(p=>!f||norm(p.producto).includes(f));
+  const lista=R.inventario.filter(p=>Number(p.disponibles)>0&&(!f||norm(p.producto).includes(f)));
   return `<div class="stats">
     <div class="stat"><span>Piezas disponibles</span><b>${t.piezas}</b></div>
     <div class="stat"><span>Invertido</span><b>${fmt(t.invertido)}</b></div>
     <div class="stat"><span>Si vendes todo</span><b>${fmt(t.siVendesTodo)}</b></div>
     <div class="stat"><span>Ganancia si vendes todo</span><b class="afavor">${fmt(t.ganancia)}</b></div></div>
   <input class="search" type="search" placeholder="Buscar producto" aria-label="Buscar producto" data-filtro value="${esc(filtro)}">
-  <div class="descs" role="group" aria-label="Precio con descuento"><span>Descuento</span>${[0,10,15,20,25].map(d=>`<button class="desc" data-desc="${d}" aria-pressed="${desc===d}">${d?d+' %':'Sin'}</button>`).join('')}</div>
+  <div class="descs" role="group" aria-label="Precio con descuento"><span>Descuento</span>${[0,10,15,20].map(d=>`<button class="desc" data-desc="${d}" aria-pressed="${desc===d}">${d?d+' %':'Sin'}</button>`).join('')}</div>
   <section class="card">${lista.map(p=>{const pd=Math.round(p.venta*(100-desc))/100;return `<button class="row" data-abrir="venta" data-producto="${esc(p.producto)}"${desc?` data-precio="${pd}"`:''}>
     <span class="n"><b style="display:block">${esc(p.producto)}</b><span class="muted">${desc?`<span class="tach">${fmt(p.venta)}</span> <b style="color:var(--acc)">${fmt(pd)}</b> con ${desc} % · ganas ${fmt(p.ganancia-(p.venta-pd))}`:`Venta ${fmt(p.venta)} · ganas ${fmt(p.ganancia)}`}</span></span>
     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="v">${p.disponibles} pz</span>${p.aviso?`<span class="pill ${p.aviso==='Quedan pocas'?'warn':'bad'}">${esc(p.aviso)}</span>`:''}</span></button>`}).join('')||'<div class="empty">No encontré ese producto</div>'}</section>
